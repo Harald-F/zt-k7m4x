@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="ContentApp">
+  <Id>f7374462-3842-4df3-9143-c62c4e24bf9d</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Folien-Graphen</ProviderName>
+  <DefaultLocale>de-DE</DefaultLocale>
+  <DisplayName DefaultValue="Inflationsgraph"/>
+  <Description DefaultValue="Zeigt auf der Folie, wie Inflation die Kaufkraft von 100 Euro verringert."/>
+  <IconUrl DefaultValue="https://harald-f.github.io/Zukunftstag/inflation/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://harald-f.github.io/Zukunftstag/inflation/icon-64.png"/>
+  <SupportUrl DefaultValue="https://harald-f.github.io/Zukunftstag/inflation/index.html"/>
+  <Hosts>
+    <Host Name="Presentation"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://harald-f.github.io/Zukunftstag/inflation/index.html"/>
+    <RequestedWidth>900</RequestedWidth>
+    <RequestedHeight>500</RequestedHeight>
+  </DefaultSettings>
+  <Permissions>Restricted</Permissions>
+  <AllowSnapshot>true</AllowSnapshot>
+</OfficeApp>

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inflation: Was bleibt von 100 €?</title>
+<style>
+  /* Bewusst nur helles Design: Die Seite steht auf einer Folie und soll nicht
+     dem Dunkelmodus des Laptops folgen. Farben hier anpassen. */
+  :root {
+    color-scheme: light;
+    --flaeche: #ffffff;
+    --text: #191919;
+    --text-leise: #5c5c5c;
+    --gitter: #e3e3e3;
+    --achse: #b5b5b5;
+    --akzent: #257de0;
+  }
+  * { box-sizing: border-box; }
+  /* Schrift waechst mit dem Rahmen, damit sie auf dem Beamer lesbar bleibt. */
+  html { font-size: clamp(11px, min(2vw, 3.5vh), 44px); height: 100%; }
+  body {
+    margin: 0; height: 100%; padding: 1rem 1.25rem .75rem;
+    display: flex; flex-direction: column; gap: .75rem;
+    background: var(--flaeche); color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden;
+  }
+  .eingaben { display: flex; gap: 2.5rem; }
+  .eingabe { flex: 1; min-width: 0; }
+  .zeile { display: flex; align-items: center; gap: .5rem; }
+  .zeile label { flex: 1; font-weight: 600; }
+  .zeile input {
+    width: 4.2em; font: inherit; font-weight: 600; text-align: right;
+    padding: .15em .4em; color: var(--text); background: var(--flaeche);
+    border: 1px solid #8a8a8a; border-radius: .25em;
+  }
+  .zeile input[aria-invalid="true"] { border-color: #c62828; outline-color: #c62828; }
+  .einheit { width: 3em; color: var(--text-leise); }
+  input[type=range] { width: 100%; height: 1.6rem; margin: .2rem 0 0; accent-color: var(--akzent); cursor: pointer; }
+  .hinweis { min-height: 1.2em; font-size: .75rem; color: #b71c1c; }
+  .ergebnis { margin: 0; font-size: 1.5rem; line-height: 1.25; }
+  .ergebnis strong { font-size: 2.1rem; font-weight: 600; }
+  .diagramm { flex: 1; min-height: 0; position: relative; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  svg text { fill: var(--text-leise); font-size: .85rem; font-variant-numeric: tabular-nums; }
+  svg text.ende { fill: var(--text); font-size: 1.05rem; font-weight: 600; }
+  .tipp {
+    position: absolute; pointer-events: none; padding: .3rem .6rem; white-space: nowrap;
+    background: var(--flaeche); border: 1px solid var(--achse); border-radius: .25rem;
+    font-size: .85rem; color: var(--text-leise);
+  }
+  .tipp b { color: var(--text); font-size: 1.05rem; }
+  .formel { margin: 0; font-size: .75rem; color: var(--text-leise); }
+  :focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <div class="eingaben">
+    <div class="eingabe">
+      <div class="zeile">
+        <label for="inflation">Inflation</label>
+        <input id="inflation" inputmode="decimal" autocomplete="off" aria-describedby="inflation-hinweis">
+        <span class="einheit">%</span>
+      </div>
+      <input id="inflation-regler" type="range" aria-label="Inflation in Prozent">
+      <div class="hinweis" id="inflation-hinweis" role="alert"></div>
+    </div>
+    <div class="eingabe">
+      <div class="zeile">
+        <label for="jahre">Zeitdauer</label>
+        <input id="jahre" inputmode="numeric" autocomplete="off" aria-describedby="jahre-hinweis">
+        <span class="einheit">Jahre</span>
+      </div>
+      <input id="jahre-regler" type="range" aria-label="Zeitdauer in Jahren">
+      <div class="hinweis" id="jahre-hinweis" role="alert"></div>
+    </div>
+  </div>
+
+  <p class="ergebnis" id="ergebnis"></p>
+  <div class="diagramm" id="diagramm"></div>
+  <p class="formel">Kaufkraft = 100 € ÷ (1 + Inflation)<sup>Jahre</sup></p>
+
+<script>
+// ---- Einstellungen: Startwerte und Grenzen -------------------------------
+const FELDER = {
+  inflation: { start: 2,  min: 0, max: 25,  schritt: 0.1, stellen: 1 },
+  jahre:     { start: 30, min: 1, max: 100, schritt: 1,   stellen: 0 },
+};
+
+// ---- Rechnung ------------------------------------------------------------
+const kaufkraft = (inflation, jahr) => 100 / Math.pow(1 + inflation / 100, jahr);
+
+// ---- Hilfen --------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const zahl = (n, max, min = 0) =>
+  n.toLocaleString('de-DE', { minimumFractionDigits: min, maximumFractionDigits: max });
+const euro = n => n < 0.01 ? '< 0,01 €' : zahl(n, 2, 2) + ' €';
+const jahreText = n => n === 1 ? '1 Jahr' : n + ' Jahren';
+const svg = (name, attribute, text) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const k in attribute) el.setAttribute(k, attribute[k]);
+  if (text !== undefined) el.textContent = text;
+  return el;
+};
+
+// ---- Eingaben ------------------------------------------------------------
+const werte = {};
+for (const [name, f] of Object.entries(FELDER)) {
+  const feld = $(name), regler = $(name + '-regler'), hinweis = $(name + '-hinweis');
+  Object.assign(regler, { min: f.min, max: f.max, step: f.schritt, value: f.start });
+  werte[name] = f.start;
+  feld.value = zahl(f.start, f.stellen);
+
+  const fehler = text => {
+    hinweis.textContent = text;
+    feld.setAttribute('aria-invalid', text ? 'true' : 'false');
+  };
+  const uebernehmen = wert => {
+    werte[name] = Number(wert.toFixed(f.stellen));
+    regler.value = werte[name];
+    fehler('');
+    zeichnen();
+  };
+  regler.addEventListener('input', () => {
+    uebernehmen(Number(regler.value));
+    feld.value = zahl(werte[name], f.stellen);
+  });
+  // Beim Tippen sofort zeichnen; Komma und Punkt sind beide erlaubt.
+  feld.addEventListener('input', () => {
+    const text = feld.value.trim().replace(',', '.');
+    const gueltig = /^\d+(\.\d*)?$/.test(text) && Number(text) >= f.min && Number(text) <= f.max;
+    if (gueltig) uebernehmen(Number(text));
+    else fehler(`Bitte eine Zahl von ${f.min} bis ${f.max} eingeben.`);
+  });
+  // Beim Verlassen oder mit Enter zeigt das Feld wieder den gezeichneten Wert.
+  feld.addEventListener('change', () => { feld.value = zahl(werte[name], f.stellen); fehler(''); });
+  feld.addEventListener('focus', () => feld.select());
+}
+
+// ---- Diagramm ------------------------------------------------------------
+function jahresSchritt(jahre, platz) {
+  return [1, 2, 5, 10, 20, 25, 50].find(s => jahre / s <= platz) || 100;
+}
+
+function zeichnen() {
+  const { inflation, jahre } = werte;
+  const rest = kaufkraft(inflation, jahre);
+
+  const stark = document.createElement('strong');
+  stark.textContent = euro(rest);
+  $('ergebnis').replaceChildren(
+    `Nach ${jahreText(jahre)} sind 100 € nur noch so viel wert wie heute `.replace(
+      'nur noch', rest === 100 ? 'immer noch' : 'nur noch'),
+    stark, '.');
+
+  const box = $('diagramm');
+  const b = box.clientWidth, h = box.clientHeight;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  if (b < 50 || h < 50) return;
+  const links = 3.4 * rem, rechts = b - 5.2 * rem, oben = 0.9 * rem, unten = h - 2.6 * rem;
+  const x = j => links + (rechts - links) * j / jahre;
+  const y = w => unten - (unten - oben) * w / 100;
+
+  const bild = svg('svg', { role: 'img', 'aria-label':
+    `Liniendiagramm: Kaufkraft von 100 € bei ${zahl(inflation, 1)} % Inflation, nach ${jahreText(jahre)} ${euro(rest)}` });
+
+  for (const w of [0, 25, 50, 75, 100]) {
+    bild.append(
+      svg('line', { x1: links, x2: rechts, y1: y(w), y2: y(w), stroke: w ? 'var(--gitter)' : 'var(--achse)' }),
+      svg('text', { x: links - 0.5 * rem, y: y(w), 'text-anchor': 'end', 'dominant-baseline': 'central' }, w + ' €'));
+  }
+  const schritt = jahresSchritt(jahre, (rechts - links) / (3 * rem));
+  for (let j = 0; j <= jahre; j += schritt) {
+    bild.append(svg('text', { x: x(j), y: unten + 1.1 * rem, 'text-anchor': 'middle' }, j));
+  }
+  bild.append(svg('text', { x: (links + rechts) / 2, y: h - 0.3 * rem, 'text-anchor': 'middle' }, 'Jahre'));
+
+  let linie = '';
+  for (let i = 0; i <= 200; i++) {
+    const j = jahre * i / 200;
+    linie += (i ? 'L' : 'M') + x(j).toFixed(2) + ' ' + y(kaufkraft(inflation, j)).toFixed(2);
+  }
+  bild.append(
+    svg('path', { d: `${linie}L${x(jahre)} ${y(0)}L${x(0)} ${y(0)}Z`, fill: 'var(--akzent)', opacity: 0.1 }),
+    svg('path', { class: 'kurve', d: linie, fill: 'none', stroke: 'var(--akzent)',
+      'stroke-width': Math.max(2, 0.16 * rem), 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+    svg('circle', { cx: x(jahre), cy: y(rest), r: Math.max(4, 0.36 * rem), fill: 'var(--akzent)',
+      stroke: 'var(--flaeche)', 'stroke-width': 2 }),
+    svg('text', { class: 'ende', x: x(jahre) + 0.7 * rem, y: Math.min(y(rest), unten - 0.4 * rem),
+      'dominant-baseline': 'central' }, euro(rest)));
+
+  // Ablesehilfe: Jahr unter der Maus
+  const zeiger = svg('g', { visibility: 'hidden' });
+  const strich = svg('line', { y1: oben, y2: unten, stroke: 'var(--achse)' });
+  const punkt = svg('circle', { r: Math.max(4, 0.3 * rem), fill: 'var(--akzent)', stroke: 'var(--flaeche)', 'stroke-width': 2 });
+  zeiger.append(strich, punkt);
+  bild.append(zeiger);
+  const tipp = document.createElement('div');
+  tipp.className = 'tipp';
+  tipp.hidden = true;
+  bild.addEventListener('pointermove', e => {
+    const px = e.clientX - box.getBoundingClientRect().left;
+    const j = Math.round(Math.min(1, Math.max(0, (px - links) / (rechts - links))) * jahre);
+    const w = kaufkraft(inflation, j);
+    strich.setAttribute('x1', x(j)); strich.setAttribute('x2', x(j));
+    punkt.setAttribute('cx', x(j)); punkt.setAttribute('cy', y(w));
+    zeiger.setAttribute('visibility', 'visible');
+    const fett = document.createElement('b');
+    fett.textContent = euro(w);
+    tipp.replaceChildren(fett, j === 0 ? ' heute' : ` nach ${jahreText(j)}`);
+    tipp.hidden = false;
+    // Rechts der Kurve ist immer Platz; am rechten Rand nach links ausweichen.
+    const rechtsPasst = x(j) + rem + tipp.offsetWidth < rechts;
+    tipp.style.left = (rechtsPasst ? x(j) + rem : x(j) - rem - tipp.offsetWidth) + 'px';
+    tipp.style.top = Math.max(0, y(w) - tipp.offsetHeight - 0.6 * rem) + 'px';
+  });
+  bild.addEventListener('pointerleave', () => { zeiger.setAttribute('visibility', 'hidden'); tipp.hidden = true; });
+
+  box.replaceChildren(bild, tipp);
+}
+
+new ResizeObserver(zeichnen).observe($('diagramm'));
+zeichnen();
+</script>
+<!-- Nur fuer PowerPoint noetig. Ohne Internet schlaegt das Laden folgenlos fehl. -->
+<script async src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js" onload="Office.onReady()"></script>
+</body>
+</html>
