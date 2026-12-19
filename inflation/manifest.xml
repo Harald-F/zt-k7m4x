@@ -8,14 +8,14 @@
   <DefaultLocale>de-DE</DefaultLocale>
   <DisplayName DefaultValue="Inflationsgraph"/>
   <Description DefaultValue="Zeigt auf der Folie, wie Inflation die Kaufkraft von 100 Euro verringert."/>
-  <IconUrl DefaultValue="https://harald-f.github.io/Zukunftstag/inflation/icon-32.png"/>
-  <HighResolutionIconUrl DefaultValue="https://harald-f.github.io/Zukunftstag/inflation/icon-64.png"/>
-  <SupportUrl DefaultValue="https://harald-f.github.io/Zukunftstag/inflation/index.html"/>
+  <IconUrl DefaultValue="https://harald-f.github.io/zt-k7m4x/inflation/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://harald-f.github.io/zt-k7m4x/inflation/icon-64.png"/>
+  <SupportUrl DefaultValue="https://harald-f.github.io/zt-k7m4x/inflation/index.html"/>
   <Hosts>
     <Host Name="Presentation"/>
   </Hosts>
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://harald-f.github.io/Zukunftstag/inflation/index.html"/>
+    <SourceLocation DefaultValue="https://harald-f.github.io/zt-k7m4x/inflation/index.html"/>
     <RequestedWidth>900</RequestedWidth>
     <RequestedHeight>500</RequestedHeight>
   </DefaultSettings>
